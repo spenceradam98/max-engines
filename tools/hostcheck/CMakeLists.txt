@@ -1,0 +1,30 @@
+# The test host (tools/host_check.cpp), a separate project so it builds without the plugins:
+#   cmake -S tools/hostcheck -B build-host -DJUCE_DIR=<JUCE>   (or let it fetch JUCE)
+cmake_minimum_required(VERSION 3.22)
+project(MaxHostCheck VERSION 1.0.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+if(JUCE_DIR)
+  add_subdirectory(${JUCE_DIR} juce)
+else()
+  include(FetchContent)
+  FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.4 GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(JUCE)
+endif()
+juce_add_console_app(max_host_check PRODUCT_NAME "max_host_check")
+target_sources(max_host_check PRIVATE ../host_check.cpp)
+target_compile_definitions(max_host_check PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(max_host_check PRIVATE juce::juce_audio_processors juce::juce_gui_basics
+  PUBLIC juce::juce_recommended_config_flags)
+
+# Editor screenshots without a host (needs the engine core built by the main project: -DMAX_CORE_LIB=<libmax_core.a>)
+set(MAX_SHOT_KINDS "" CACHE STRING "engine kinds to build max_shot_<kind> for, e.g. juno106;tr808")
+set(MAX_CORE_LIB "" CACHE FILEPATH "libmax_core.a from the main build")
+foreach(kind IN LISTS MAX_SHOT_KINDS)
+  juce_add_console_app(max_shot_${kind} PRODUCT_NAME "max_shot_${kind}")
+  target_sources(max_shot_${kind} PRIVATE ../editor_shot.cpp ../../plugin/PluginProcessor.cpp ../../plugin/PluginEditor.cpp ../../plugin/Presets.cpp)
+  target_include_directories(max_shot_${kind} PRIVATE ../../plugin ../../presets ../../core/include ../../third_party)
+  target_compile_definitions(max_shot_${kind} PRIVATE MAX_ENGINE_KIND="${kind}" MAX_PRESETS_INC="${kind}.inc" JucePlugin_Name="MAX ${kind}"
+    JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_link_libraries(max_shot_${kind} PRIVATE ${MAX_CORE_LIB} juce::juce_audio_utils juce::juce_audio_formats juce::juce_audio_processors
+    PUBLIC juce::juce_recommended_config_flags)
+endforeach()

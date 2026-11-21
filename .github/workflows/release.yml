@@ -1,0 +1,93 @@
+# Builds every MAX engine plugin for macOS (one .dmg, macOS 11+, Intel + Apple Silicon) and Windows (one installer .exe)
+# and attaches both to a GitHub release when a tag like v1.0.0 is pushed. Run it by hand from the Actions tab too.
+name: Build installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux-check:
+    # quick sanity pass: build the engines + three plugins on Linux and play every preset through a VST3 host
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libx11-dev libxrandr-dev libxcursor-dev libxinerama-dev \
+            libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev xvfb
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAX_ENGINES="juno106;tr808;vocoder"
+          cmake --build build --target max_all_plugins
+          cmake -S tools/hostcheck -B build-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=$PWD/build/_deps/juce-src
+          cmake --build build-host
+      - name: Play every preset
+        run: xvfb-run -a build-host/max_host_check_artefacts/Release/max_host_check build/*_artefacts/Release/VST3/*.vst3
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (universal, macOS 11.0+)
+        run: |
+          brew install ninja || true
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAX_UNIVERSAL=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --target max_all_plugins -j 4
+      - name: Check binaries target macOS 11 and both architectures
+        run: |
+          for b in build/*_artefacts/Release/VST3/*.vst3/Contents/MacOS/*; do
+            lipo -archs "$b" | grep -q "x86_64 arm64" || { echo "not universal: $b"; exit 1; }
+            vtool -show-build "$b" | grep -E "minos 11\.0" >/dev/null || { echo "wrong minimum macOS: $b"; vtool -show-build "$b"; exit 1; }
+          done
+      - name: Make the .dmg
+        run: packaging/macos/make_dmg.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release --target max_all_plugins --parallel
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build\stage\VST3 | Out-Null
+          Get-ChildItem build -Directory -Filter "MAX_*_artefacts" | ForEach-Object {
+            Get-ChildItem "$($_.FullName)\Release\VST3" -Directory -Filter *.vst3 | Copy-Item -Destination build\stage\VST3 -Recurse -Force }
+          $n = (Get-ChildItem build\stage\VST3 -Directory).Count
+          Write-Host "staged $n plugins"; if ($n -lt 36) { throw "expected 36 plugins, got $n" }
+          choco install innosetup -y --no-progress
+          $v = "$env:GITHUB_REF_NAME" -replace '^v',''
+          if ($v -notmatch '^\d') { $v = "1.0.0" }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\windows\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

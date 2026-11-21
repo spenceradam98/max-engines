@@ -1,0 +1,218 @@
+{
+ "MAX SYNTH": {
+  "kind": "maxsynth",
+  "presets": 158,
+  "factory": 79,
+  "files": 158
+ },
+ "JP-8000": {
+  "kind": "jp8000",
+  "presets": 96,
+  "factory": 48,
+  "files": 96
+ },
+ "VOCODER": {
+  "kind": "vocoder",
+  "presets": 82,
+  "factory": 41,
+  "files": 82
+ },
+ "SUB BASS": {
+  "kind": "subbass",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "RETRO": {
+  "kind": "retro",
+  "presets": 104,
+  "factory": 52,
+  "files": 104
+ },
+ "PS2 ENGINE": {
+  "kind": "ps2",
+  "presets": 250,
+  "factory": 141,
+  "files": 250
+ },
+ "DX7": {
+  "kind": "dx7",
+  "presets": 54,
+  "factory": 27,
+  "files": 54
+ },
+ "PROPHECY": {
+  "kind": "prophecy",
+  "presets": 80,
+  "factory": 40,
+  "files": 80
+ },
+ "RD-9": {
+  "kind": "rd9",
+  "presets": 64,
+  "factory": 32,
+  "files": 64
+ },
+ "PROTEUS": {
+  "kind": "proteus",
+  "presets": 98,
+  "factory": 49,
+  "files": 98
+ },
+ "MONOLOGUE": {
+  "kind": "monologue",
+  "presets": 250,
+  "factory": 167,
+  "files": 250
+ },
+ "TD-3": {
+  "kind": "td3",
+  "presets": 250,
+  "factory": 186,
+  "files": 250
+ },
+ "MICROKORG": {
+  "kind": "microkorg",
+  "presets": 250,
+  "factory": 185,
+  "files": 250
+ },
+ "PHASE DIST": {
+  "kind": "pd",
+  "presets": 279,
+  "factory": 279,
+  "files": 279
+ },
+ "WAVETABLE": {
+  "kind": "wavetable",
+  "presets": 270,
+  "factory": 270,
+  "files": 270
+ },
+ "STRINGS": {
+  "kind": "strings",
+  "presets": 269,
+  "factory": 269,
+  "files": 269
+ },
+ "VOCAL": {
+  "kind": "vocal",
+  "presets": 264,
+  "factory": 264,
+  "files": 264
+ },
+ "HARMONIC WEAVER": {
+  "kind": "weaver",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "FEEDBACK ECHO": {
+  "kind": "fbecho",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "RESONANT MODAL": {
+  "kind": "modal",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "STOCHASTIC MORPH": {
+  "kind": "stoch",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "RING SHIFT": {
+  "kind": "ringshift",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "PARTICLE SWARM": {
+  "kind": "swarm",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "QUANTUM OSC": {
+  "kind": "quantum",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "VOWEL MORPH": {
+  "kind": "vowel",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "MARBLE PHYSICS": {
+  "kind": "marble",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "FRACTAL CASCADE": {
+  "kind": "fractal",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "ETHERIC DRIFT": {
+  "kind": "etheric",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "NEURAL DECAY": {
+  "kind": "neural",
+  "presets": 100,
+  "factory": 50,
+  "files": 100
+ },
+ "JUNO-106": {
+  "kind": "juno106",
+  "presets": 245,
+  "factory": 150,
+  "files": 245
+ },
+ "TR-8": {
+  "kind": "tr8",
+  "presets": 48,
+  "factory": 16,
+  "files": 48
+ },
+ "RESON-X": {
+  "kind": "resonx",
+  "presets": 250,
+  "factory": 160,
+  "files": 250
+ },
+ "SPEC-DRIVE": {
+  "kind": "specdrive",
+  "presets": 250,
+  "factory": 126,
+  "files": 250
+ },
+ "FIZMO-90": {
+  "kind": "fizmo",
+  "presets": 250,
+  "factory": 128,
+  "files": 250
+ },
+ "MC-303 DRUMS": {
+  "kind": "mc303",
+  "presets": 48,
+  "factory": 15,
+  "files": 48
+ },
+ "TR-808": {
+  "kind": "tr808",
+  "presets": 48,
+  "factory": 1,
+  "files": 48
+ }
+}
