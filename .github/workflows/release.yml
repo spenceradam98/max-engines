@@ -6,12 +6,17 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "What to build: all, macos, windows or linux"
+        default: all
 
 permissions:
   contents: write
 
 jobs:
   linux-check:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'linux'
     # quick sanity pass: build the engines + three plugins on Linux and play every preset through a VST3 host
     runs-on: ubuntu-22.04
     steps:
@@ -31,7 +36,8 @@ jobs:
         run: xvfb-run -a build-host/max_host_check_artefacts/Release/max_host_check build/*_artefacts/Release/VST3/*.vst3
 
   macos:
-    runs-on: macos-14
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos'
+    runs-on: macos-latest
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +60,7 @@ jobs:
           path: dist/*.dmg
 
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'windows'
     runs-on: windows-2022
     timeout-minutes: 300
     steps:
