@@ -1,10 +1,20 @@
 // MC-303: a General-MIDI-style drum kit (GS note map 35-81) of synthesised hits, twelve kits. Hats / triangle / whistle /
 // guiro / cuica choke their open variants.
-#include <strings.h>
+#include <cctype>
+#include <cstring>
 
 #include "synth_engines.hpp"
 
 namespace maxdesk::synth {
+
+namespace {
+// strcasecmp() is POSIX-only (MSVC has none)
+bool sameNoCase(const char* a, const char* b) {
+    for (; *a && *b; ++a, ++b)
+        if (std::tolower(static_cast<unsigned char>(*a)) != std::tolower(static_cast<unsigned char>(*b))) return false;
+    return *a == *b;
+}
+}  // namespace
 
 using namespace dsp;
 
@@ -193,7 +203,7 @@ protected:
         kit_ = 0;
         const auto& kn = s("kit");
         for (int i = 0; i < kKitCount; ++i)
-            if (strcasecmp(kn.c_str(), kKits[i].id) == 0) kit_ = i;
+            if (sameNoCase(kn.c_str(), kKits[i].id)) kit_ = i;
         crush_ = clampd(kKits[kit_].crush + n("crush") / 100, 0, 1);
     }
     double fam(Fam f, const char* what) const {

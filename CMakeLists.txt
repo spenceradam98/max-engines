@@ -49,7 +49,9 @@ set(MAX_CORE_SOURCES
   core/src/synth_data.cpp core/src/rack.cpp core/src/rhythm.cpp)
 add_library(max_core STATIC ${MAX_CORE_SOURCES})
 target_include_directories(max_core PUBLIC core/include third_party)
-if(NOT MSVC)
+if(MSVC)
+  target_compile_definitions(max_core PUBLIC _USE_MATH_DEFINES NOMINMAX)  # M_PI; no min/max macros from windows.h
+else()
   target_compile_options(max_core PRIVATE -Wno-sign-compare)
 endif()
 find_package(Threads REQUIRED)
