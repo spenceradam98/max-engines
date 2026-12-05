@@ -1,4 +1,4 @@
-; Inno Setup script: MAX Engines for Windows (36 VST3 instruments). Built by .github/workflows/release.yml:
+; Inno Setup script: MAX Engines for Windows (36 VST3 instruments + 19 VST3 effects). Built by .github/workflows/release.yml:
 ;   ISCC.exe /DAppVersion=1.0.0 packaging\windows\installer.iss     (from the repository root, after the build)
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -29,4 +29,4 @@ Source: "..\..\build\stage\VST3\*"; DestDir: "{commoncf64}\VST3\MAX Engines"; Fl
 Source: "README.txt"; DestDir: "{app}"; Flags: isreadme
 
 [Messages]
-FinishedLabel=The 36 MAX Engines VST3 plugins are installed in Common Files\VST3\MAX Engines. Rescan plugins in your DAW.
+FinishedLabel=The 55 MAX Engines VST3 plugins (36 instruments, 19 effects) are installed in Common Files\VST3\MAX Engines. Rescan plugins in your DAW.

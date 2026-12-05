@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-#include "PluginProcessor.h"
+#include "PluginBase.h"
 
 class MaxLook : public juce::LookAndFeel_V4 {
 public:
@@ -16,7 +16,7 @@ public:
 /// One parameter: a knob, a selector or a switch, with its label, attached to the plugin parameter.
 class ParamControl : public juce::Component {
 public:
-    ParamControl(MaxEngineProcessor& p, int index, juce::Colour accent);
+    ParamControl(MaxPluginBase& p, int index, juce::Colour accent);
     void resized() override;
     static constexpr int kW = 78, kH = 88;
 
@@ -33,7 +33,7 @@ private:
 /// A titled card holding one parameter group.
 class GroupCard : public juce::Component {
 public:
-    GroupCard(MaxEngineProcessor& p, const maxdesk::synth::Group& g);
+    GroupCard(MaxPluginBase& p, const maxdesk::synth::Group& g);
     void paint(juce::Graphics&) override;
     void resized() override;
     int widthFor(int cols) const { return cols * ParamControl::kW + 16; }
@@ -48,7 +48,7 @@ private:
 
 class GroupsView : public juce::Component {
 public:
-    explicit GroupsView(MaxEngineProcessor& p);
+    explicit GroupsView(MaxPluginBase& p);
     void layout(int width);
 
 private:
@@ -57,7 +57,7 @@ private:
 
 class MaxEngineEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:
-    explicit MaxEngineEditor(MaxEngineProcessor&);
+    explicit MaxEngineEditor(MaxPluginBase&);
     ~MaxEngineEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -67,7 +67,7 @@ private:
     void refreshPresetBox();
     void step(int d);
 
-    MaxEngineProcessor& proc_;
+    MaxPluginBase& proc_;
     MaxLook look_;
     juce::ComboBox presets_;
     juce::TextButton prev_{"<"}, next_{">"}, load_{"LOAD SAMPLE"};

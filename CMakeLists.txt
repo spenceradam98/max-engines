@@ -1,13 +1,15 @@
 cmake_minimum_required(VERSION 3.22)  # JUCE 8 needs 3.22
 
-# MAX Engines: every MAX Tracker / MaxSample synth engine as its own VST3 (and AU on macOS) instrument.
+# MAX Engines: every MAX Tracker / MaxSample synth engine as its own VST3 (and AU on macOS) instrument, and every
+# MAX FX unit as its own effect plugin.
 #
 #   cmake -B build -DCMAKE_BUILD_TYPE=Release            # fetches JUCE 8 on first configure
-#   cmake --build build --config Release -j               # all 36 plugins
+#   cmake --build build --config Release -j               # all 55 plugins (36 instruments + 19 FX)
 #   cmake --build build --target MAX_JUNO106_VST3         # just one
 #
 # Options:
-#   -DMAX_ENGINES="juno106;td3"   build only these engine kinds (default: all)
+#   -DMAX_ENGINES="juno106;td3"   build only these engine kinds (default: all; "none" = FX only)
+#   -DMAX_FX="0;5" / none        build only these FX (block numbers, see MAX_FX_TABLE; default: all)
 #   -DMAX_COPY_PLUGINS=ON         install each plugin into the system plugin folder after it builds
 #   -DMAX_UNIVERSAL=ON            macOS: one binary for Intel + Apple Silicon
 #   -DJUCE_DIR=/path/to/JUCE      use a local JUCE checkout instead of fetching one
@@ -20,7 +22,7 @@ if(APPLE OR CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
   endif()
 endif()
 
-project(MaxEngines VERSION 1.0.0 LANGUAGES C CXX)
+project(MaxEngines VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -102,7 +104,7 @@ foreach(row IN LISTS MAX_ENGINE_TABLE)
   list(GET f 1 label)
   list(GET f 2 code)
   list(GET f 3 cat)
-  if(MAX_ENGINES AND NOT kind IN_LIST MAX_ENGINES)
+  if(MAX_ENGINES STREQUAL "none" OR (MAX_ENGINES AND NOT kind IN_LIST MAX_ENGINES))
     continue()
   endif()
   string(MAKE_C_IDENTIFIER "${label}" ident)
@@ -142,6 +144,63 @@ foreach(row IN LISTS MAX_ENGINE_TABLE)
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_USE_FLAC=1 JUCE_USE_OGGVORBIS=1 JUCE_USE_MP3AUDIOFORMAT=0)
   target_link_libraries(${target} PRIVATE max_core juce::juce_audio_utils juce::juce_audio_formats
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+  list(APPEND MAX_PLUGIN_TARGETS ${target}_All)
+endforeach()
+
+# ---- the FX: every MAX Tracker / MaxSample FX unit as an effect plugin ----
+# core block index (maxdesk::fx::Block) | plugin name | 4-char code | VST3 sub-category
+set(MAX_FX_TABLE
+  "0|FILTER|Mf01|Filter"            "1|ANALOG DRIVE|Mf02|Distortion"     "2|TAPE SATURATION|Mf03|Distortion"
+  "3|JUNO-60 CHORUS|Mf04|Modulation" "4|BBD CHORUS|Mf05|Modulation"      "5|SPACE ECHO|Mf06|Delay"
+  "6|SPECTRAL ECHO|Mf07|Delay"      "7|GRANULAR TIME|Mf08|Delay"         "8|RESONANCE CHAOS|Mf09|Filter"
+  "9|PHASE ENTANGLE|Mf10|Modulation" "10|MF-105M MuRF|Mf11|Filter"       "11|EVH WAH|Mf12|Filter"
+  "12|MICROCOSM|Mf13|Delay"         "13|STAGE-IR|Mf14|Reverb"            "14|STUTTER-GRID|Mf15|Delay"
+  "15|SNAP-COMP|Mf16|Dynamics"      "16|TRACK FX|Mf17|Tools"             "17|DUB FX|Mf18|Delay"
+  "18|MASTER FX|Mf19|Mastering")
+set(MAX_FX "all" CACHE STRING "FX block numbers to build (all, none, or a list like 0;5;17)")
+
+foreach(row IN LISTS MAX_FX_TABLE)
+  string(REPLACE "|" ";" f "${row}")
+  list(GET f 0 block)
+  list(GET f 1 label)
+  list(GET f 2 code)
+  list(GET f 3 cat)
+  if(MAX_FX STREQUAL "none" OR (NOT MAX_FX STREQUAL "all" AND NOT block IN_LIST MAX_FX))
+    continue()
+  endif()
+  string(MAKE_C_IDENTIFIER "${label}" ident)
+  string(REPLACE "_" "" ident "${ident}")
+  set(target "MAXFX_${ident}")
+  if(block STREQUAL "0")
+    set(midi TRUE)
+    set(autype kAudioUnitType_MusicEffect)  # FILTER: notes ping its low-pass gate
+  else()
+    set(midi FALSE)
+    set(autype kAudioUnitType_Effect)
+  endif()
+  juce_add_plugin(${target}
+    PRODUCT_NAME "MAX ${label}"
+    VERSION ${PROJECT_VERSION}
+    COMPANY_NAME "MAX Audio"
+    COMPANY_WEBSITE ""
+    BUNDLE_ID "com.maxaudio.fx.${ident}"
+    PLUGIN_MANUFACTURER_CODE MaxA
+    PLUGIN_CODE ${code}
+    FORMATS ${MAX_FORMATS}
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT ${midi}
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    VST3_CATEGORIES Fx ${cat}
+    AU_MAIN_TYPE ${autype}
+    COPY_PLUGIN_AFTER_BUILD ${MAX_COPY_PLUGINS})
+  target_sources(${target} PRIVATE plugin/FxProcessor.cpp plugin/PluginEditor.cpp)
+  target_include_directories(${target} PRIVATE plugin)
+  target_compile_definitions(${target} PRIVATE MAX_FX_BLOCK=${block}
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+  target_link_libraries(${target} PRIVATE max_core juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
   list(APPEND MAX_PLUGIN_TARGETS ${target}_All)
 endforeach()

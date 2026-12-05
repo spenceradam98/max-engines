@@ -3,10 +3,11 @@
 # /Library/Audio/Plug-Ins/VST3 and the 36 Audio Units in /Library/Audio/Plug-Ins/Components, plus a read-me.
 #   packaging/macos/make_dmg.sh [version]      (run from the repository root after the build)
 set -euo pipefail
-VERSION="${1:-1.0.0}"
-[[ "$VERSION" =~ ^[0-9] ]] || VERSION="1.0.0"
+VERSION="${1:-}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
+# not a version tag (a run by hand on a branch): use the project version from CMakeLists.txt
+[[ "$VERSION" =~ ^[0-9] ]] || VERSION="$(sed -nE 's/^project\(MaxEngines VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
 WORK="$(mktemp -d)"
 mkdir -p "$WORK/vst3/Library/Audio/Plug-Ins/VST3" "$WORK/au/Library/Audio/Plug-Ins/Components" "$WORK/scripts" "$WORK/pkgs" "$WORK/dmg" dist
 

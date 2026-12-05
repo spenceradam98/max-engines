@@ -30,7 +30,7 @@ juce::String upper(const std::string& s) { return juce::String(juce::CharPointer
 }  // namespace
 
 MaxEngineProcessor::MaxEngineProcessor()
-    : AudioProcessor([] {
+    : MaxPluginBase([] {
           BusesProperties b;
           if (juce::String(MAX_ENGINE_KIND) == "vocoder") b = b.withInput("Modulator", juce::AudioChannelSet::stereo(), true);
           return b.withOutput("Output", juce::AudioChannelSet::stereo(), true);

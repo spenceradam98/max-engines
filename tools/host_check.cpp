@@ -26,7 +26,7 @@ bool isDrum(const juce::String& name) {
     return name.contains("RD-9") || name.contains("TR-8") || name.contains("MC-303") || name.contains("TR-808");
 }
 
-Stats play(juce::AudioPluginInstance& p, bool drum, double sr, int block, double seconds) {
+Stats play(juce::AudioPluginInstance& p, bool drum, bool effect, double sr, int block, double seconds) {
     Stats s;
     juce::AudioBuffer<float> buf(juce::jmax(2, juce::jmax(p.getTotalNumInputChannels(), p.getTotalNumOutputChannels())), block);
     const long total = long(seconds * sr);
@@ -50,8 +50,20 @@ Stats play(juce::AudioPluginInstance& p, bool drum, double sr, int block, double
                 for (int n : chord) m.addEvent(juce::MidiMessage::noteOff(1, n), int(release - t));
         }
         buf.clear();
-        // the vocoder's modulator: a buzzy vowel-ish test signal on the input
-        if (p.getTotalNumInputChannels() > 0)
+        if (effect) {
+            // an effect's input: a kick-and-hat loop over a saw chord for the first 60 %, then silence for the tail
+            for (int i = 0; i < block; ++i) {
+                const long n = t + i;
+                if (n >= release) break;
+                const double ph = double(n) / sr, beat = std::fmod(ph, 0.5);
+                double x = 0;
+                for (double f : {110.0, 164.8, 220.0}) x += 0.12 * (std::fmod(ph * f, 1.0) * 2 - 1);
+                x += 0.6 * std::sin(6.283 * 55 * beat) * std::exp(-beat * 18);
+                x += 0.15 * (((n * 1103515245 + 12345) >> 16 & 1023) / 512.0 - 1) * std::exp(-std::fmod(ph + 0.25, 0.5) * 60);
+                for (int c = 0; c < p.getTotalNumInputChannels(); ++c) buf.setSample(c, i, float(x));
+            }
+        } else if (p.getTotalNumInputChannels() > 0)
+            // the vocoder's modulator: a buzzy vowel-ish test signal on the input
             for (int i = 0; i < block; ++i) {
                 const double ph = double(t + i) / sr;
                 const float x = float(0.3 * (std::fmod(ph * 110, 1.0) * 2 - 1) * (0.6 + 0.4 * std::sin(ph * 6.28 * 3)));
@@ -102,6 +114,7 @@ int main(int argc, char** argv) {
         if (!inst) { std::cout << "FAIL instantiate " << path << ": " << err << "\n"; ++failures; continue; }
         const auto name = inst->getName();
         const bool drum = isDrum(name);
+        const bool effect = !descs[0]->isInstrument;
         inst->enableAllBuses();
         inst->prepareToPlay(sr, block);
         const int progs = inst->getNumPrograms();
@@ -115,7 +128,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < progs; i += stride) {
             inst->setCurrentProgram(i);
             inst->reset();
-            const auto s = play(*inst, drum, sr, block, 2.0);
+            const auto s = play(*inst, drum, effect, sr, block, 2.0);
             // let tails die, so the next program starts clean
             juce::MidiBuffer off;
             off.addEvent(juce::MidiMessage::allSoundOff(1), 0);
@@ -145,7 +158,7 @@ int main(int argc, char** argv) {
         for (int k = 0; k < ps.size(); ++k) {
             // the VST3 wrapper's MIDI CC / program-change parameters are not plugin state
             const auto pn = ps[k]->getName(64);
-            if (pn.startsWith("MIDI CC") || pn.startsWith("Program") || pn.containsIgnoreCase("Bypass")) continue;
+            if (pn.startsWith("MIDI CC") || pn.startsWith("Program") || pn.containsIgnoreCase("Bypass") || pn.endsWith("THROW")) continue;  // THROW is a momentary switch, not state
             if (ps[k]->getCurrentValueAsText() != before[size_t(k)]) { ++stateDiff; std::cout << "  state differs: " << pn << " " << before[size_t(k)] << " -> " << ps[k]->getCurrentValueAsText() << "\n"; }
         }
 

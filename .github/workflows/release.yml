@@ -17,7 +17,7 @@ permissions:
 jobs:
   linux-check:
     if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'linux'
-    # quick sanity pass: build the engines + three plugins on Linux and play every preset through a VST3 host
+    # quick sanity pass: build the engines + three instruments and three FX on Linux and play every preset through a VST3 host
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
             libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev xvfb
       - name: Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAX_ENGINES="juno106;tr808;vocoder"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMAX_ENGINES="juno106;tr808;vocoder" -DMAX_FX="0;17;18"
           cmake --build build --target max_all_plugins
           cmake -S tools/hostcheck -B build-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=$PWD/build/_deps/juce-src
           cmake --build build-host
@@ -73,13 +73,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build\stage\VST3 | Out-Null
-          Get-ChildItem build -Directory -Filter "MAX_*_artefacts" | ForEach-Object {
+          Get-ChildItem build -Directory -Filter "MAX*_artefacts" | ForEach-Object {
             Get-ChildItem "$($_.FullName)\Release\VST3" -Directory -Filter *.vst3 | Copy-Item -Destination build\stage\VST3 -Recurse -Force }
           $n = (Get-ChildItem build\stage\VST3 -Directory).Count
-          Write-Host "staged $n plugins"; if ($n -lt 36) { throw "expected 36 plugins, got $n" }
+          Write-Host "staged $n plugins"; if ($n -lt 55) { throw "expected 55 plugins, got $n" }
           choco install innosetup -y --no-progress
           $v = "$env:GITHUB_REF_NAME" -replace '^v',''
-          if ($v -notmatch '^\d') { $v = "1.0.0" }
+          if ($v -notmatch '^\d') { $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(MaxEngines VERSION ([0-9.]+)').Matches[0].Groups[1].Value }
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\windows\installer.iss
       - uses: actions/upload-artifact@v4
         with:

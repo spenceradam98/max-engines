@@ -69,7 +69,7 @@ void MaxLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, fl
 
 // ---- controls --------------------------------------------------------------------------------------------------
 
-ParamControl::ParamControl(MaxEngineProcessor& p, int index, juce::Colour accent) {
+ParamControl::ParamControl(MaxPluginBase& p, int index, juce::Colour accent) {
     const auto& sp = p.spec().params[size_t(index)];
     auto* param = p.param(index);
     label_.setText(utf8(sp.label).toUpperCase(), juce::dontSendNotification);
@@ -103,8 +103,7 @@ ParamControl::ParamControl(MaxEngineProcessor& p, int index, juce::Colour accent
         addAndMakeVisible(*knob_);
         ka_ = std::make_unique<juce::SliderParameterAttachment>(*param, *knob_);
         knob_->setDoubleClickReturnValue(true, double(sp.init));
-        const syn::Param copy = sp;
-        knob_->textFromValueFunction = [copy](double v) { return juce::String(syn::display(copy, v)); };
+        knob_->textFromValueFunction = [param](double v) { return param->getText(param->convertTo0to1(float(v)), 12); };
         knob_->updateText();
         if (!sp.hint.empty()) knob_->setTooltip(utf8(sp.hint));
     }
@@ -118,7 +117,7 @@ void ParamControl::resized() {
     if (sw_) sw_->setBounds(r.withSizeKeepingCentre(26, 26));
 }
 
-GroupCard::GroupCard(MaxEngineProcessor& p, const syn::Group& g) : title_(utf8(g.label).toUpperCase()), accent_(accentOf(g.accent)) {
+GroupCard::GroupCard(MaxPluginBase& p, const syn::Group& g) : title_(utf8(g.label).toUpperCase()), accent_(accentOf(g.accent)) {
     for (int i : g.params)
         if (i >= 0 && i < int(p.spec().params.size())) {
             controls_.push_back(std::make_unique<ParamControl>(p, i, accent_));
@@ -149,7 +148,7 @@ void GroupCard::resized() {
                                         ParamControl::kH);
 }
 
-GroupsView::GroupsView(MaxEngineProcessor& p) {
+GroupsView::GroupsView(MaxPluginBase& p) {
     for (const auto& g : p.spec().groups)
         if (!g.params.empty()) {
             cards_.push_back(std::make_unique<GroupCard>(p, g));
@@ -175,7 +174,7 @@ void GroupsView::layout(int width) {
 
 // ---- editor ----------------------------------------------------------------------------------------------------
 
-MaxEngineEditor::MaxEngineEditor(MaxEngineProcessor& p) : AudioProcessorEditor(p), proc_(p), groups_(p) {
+MaxEngineEditor::MaxEngineEditor(MaxPluginBase& p) : AudioProcessorEditor(p), proc_(p), groups_(p) {
     setLookAndFeel(&look_);
     addAndMakeVisible(presets_);
     presets_.setTextWhenNothingSelected("Presets");
@@ -227,7 +226,7 @@ MaxEngineEditor::~MaxEngineEditor() { setLookAndFeel(nullptr); }
 
 void MaxEngineEditor::refreshPresetBox() {
     presets_.clear(juce::dontSendNotification);
-    const auto& b = maxplug::presets();
+    const auto& b = proc_.bank();
     // a submenu per preset group, in the order the groups first appear
     std::vector<juce::String> order;
     std::map<juce::String, juce::PopupMenu> menus;

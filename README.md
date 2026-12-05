@@ -1,7 +1,7 @@
-# MAX Engines: the MAX Tracker synth engines as VST3 / AU plugins
+# MAX Engines: the MAX Tracker synth engines and FX as VST3 / AU plugins
 
 All 36 engines from MAX Tracker / Tracker Mini MAX firmware v10, each as its own instrument plugin, with every v10
-preset (5,257 in all). The DSP is MaxSample 0.8.1's C++ engine core (the line-for-line port of the tracker's engines,
+preset (5,257 in all), and all 19 MAX FX units as effect plugins (297 presets). The DSP is MaxSample 0.8.1's C++ engine core (the line-for-line port of the tracker's engines,
 verified sample for sample against the tracker), plus the firmware-only TR-808.
 
 ![MAX JUNO-106](docs/juno106.png)
@@ -45,6 +45,34 @@ verified sample for sample against the tracker), plus the firmware-only TR-808.
 | MAX MC-303 DRUMS | `mc303` | 48 | 37 |
 | MAX TR-808 | `tr808` | 48 | 45 |
 
+### Effects
+| Plugin | Presets | Parameters |
+|---|---|---|
+| MAX FILTER | 32 | 11 |
+| MAX ANALOG DRIVE | 16 | 7 |
+| MAX TAPE SATURATION | 14 | 9 |
+| MAX JUNO-60 CHORUS | 16 | 8 |
+| MAX BBD CHORUS | 19 | 10 |
+| MAX SPACE ECHO | 20 | 11 |
+| MAX SPECTRAL ECHO | 12 | 8 |
+| MAX GRANULAR TIME | 12 | 10 |
+| MAX RESONANCE CHAOS | 12 | 8 |
+| MAX PHASE ENTANGLE | 12 | 8 |
+| MAX MF-105M MuRF | 12 | 16 |
+| MAX EVH WAH | 12 | 8 |
+| MAX MICROCOSM | 12 | 12 |
+| MAX STAGE-IR | 12 | 7 |
+| MAX STUTTER-GRID | 12 | 12 |
+| MAX SNAP-COMP | 12 | 14 |
+| MAX TRACK FX | 14 | 7 |
+| MAX DUB FX | 24 | 22 |
+| MAX MASTER FX | 22 | 13 |
+
+The 16 inserts run exactly as in a MAX Tracker / MaxSample channel strip with every other block off. TRACK FX is the
+strip's drive, delay and reverb sends and tone filter; DUB FX is dub mode (tape delay locked to the host tempo, spring
+reverb, sweep filter) with the send levels that feed it and a THROW switch; MASTER FX is the master bus (3-band EQ,
+saturation, width, limiter). FILTER takes MIDI: a note pings its low-pass gate.
+
 ## Download / install
 - **macOS 11 Big Sur or newer** (Intel + Apple Silicon): `MAX-Engines-<version>-macOS.dmg` from the GitHub release.
   Open it, right-click **Install MAX Engines.pkg** > Open. Installs VST3 + AU into `/Library/Audio/Plug-Ins`.
@@ -84,7 +112,8 @@ first configure (or pass `-DJUCE_DIR=`).
 
 ## Layout
 - `core/`: the engines (MaxSample 0.8.1 core, unchanged apart from adding `synth_808.cpp` and registering it).
-- `plugin/`: the JUCE plugin (one source, compiled once per engine with `MAX_ENGINE_KIND`).
+- `plugin/`: the JUCE plugins: `PluginProcessor` (instruments, compiled once per engine with `MAX_ENGINE_KIND`),
+  `FxProcessor` (effects, once per FX with `MAX_FX_BLOCK`) and the shared editor.
 - `presets/`: the generated preset banks (`tools/gen_presets.py` from the firmware v10 `SD card/Patches`) and trims.
 - `tools/`: `gen_presets.py`, `make_trims.py`, `dump_specs.cpp`, and the test host `host_check.cpp` (+ `hostcheck/`).
 - `packaging/`: the macOS .dmg / .pkg script and the Windows Inno Setup script.

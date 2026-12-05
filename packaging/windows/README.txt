@@ -1,6 +1,6 @@
 MAX Engines for Windows
 =======================
-36 VST3 instruments (every MAX Tracker engine) are in C:\Program Files\Common Files\VST3\MAX Engines.
+36 VST3 instruments (every MAX Tracker engine) and 19 VST3 effects (every MAX FX unit) are in C:\Program Files\Common Files\VST3\MAX Engines.
 Rescan plugins in your DAW; they appear under the maker "MAX Audio".
 
 Each plugin carries every preset of the Tracker Mini MAX v10 firmware in the host's preset list and in its own
