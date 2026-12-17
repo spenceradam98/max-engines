@@ -138,7 +138,7 @@ foreach(row IN LISTS MAX_ENGINE_TABLE)
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     COPY_PLUGIN_AFTER_BUILD ${MAX_COPY_PLUGINS})
   target_sources(${target} PRIVATE plugin/PluginProcessor.cpp plugin/PluginEditor.cpp plugin/Presets.cpp)
-  target_include_directories(${target} PRIVATE plugin presets)
+  target_include_directories(${target} PRIVATE plugin presets themes)
   target_compile_definitions(${target} PRIVATE
     MAX_ENGINE_KIND="${kind}" MAX_PRESETS_INC="${kind}.inc"
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0
@@ -197,7 +197,7 @@ foreach(row IN LISTS MAX_FX_TABLE)
     AU_MAIN_TYPE ${autype}
     COPY_PLUGIN_AFTER_BUILD ${MAX_COPY_PLUGINS})
   target_sources(${target} PRIVATE plugin/FxProcessor.cpp plugin/PluginEditor.cpp)
-  target_include_directories(${target} PRIVATE plugin)
+  target_include_directories(${target} PRIVATE plugin themes)
   target_compile_definitions(${target} PRIVATE MAX_FX_BLOCK=${block}
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
   target_link_libraries(${target} PRIVATE max_core juce::juce_audio_utils

@@ -7,7 +7,7 @@
 namespace syn = maxdesk::synth;
 
 namespace {
-const juce::Colour kBg{0xff121419}, kPanel{0xff1b1e25}, kText{0xffe6e8ee}, kDim{0xff8a90a0};
+constexpr const char* kDefaultTheme = "vst-max-engines";  // the original MAX Engines look
 
 juce::String utf8(const std::string& s) { return juce::String(juce::CharPointer_UTF8(s.c_str())); }
 
@@ -16,34 +16,110 @@ juce::String engineTitle(const std::string& label) {
     auto t = utf8(label);
     return t.startsWith("MAX ") ? t.substring(4) : t;
 }
-
-juce::Colour accentOf(uint32_t argb) { return juce::Colour(argb); }
 }  // namespace
+
+// ---- palette ---------------------------------------------------------------------------------------------------
+
+MaxPalette MaxPalette::from(const juce::String& themeId) {
+    int i = maxthemes::indexOf(themeId.toRawUTF8());
+    if (i < 0) i = maxthemes::indexOf(kDefaultTheme);
+    const auto& t = maxthemes::kThemes[i];
+    MaxPalette p;
+    p.theme = &t;
+    p.ownGroupColours = themeId == kDefaultTheme || i == maxthemes::indexOf(kDefaultTheme);
+    const juce::Colour bg(t.bg), panel(t.panel);
+    p.bg = bg;
+    // cards sit a step away from the background: the theme's panel when it is lighter (MAX Engines), else a lift
+    p.card = panel.getPerceivedBrightness() > bg.getPerceivedBrightness() ? panel
+                                                                           : juce::Colour(maxthemes::mix(t.bg, maxthemes::luminance(t.bg) > 0.4f ? 0xff000000u : 0xffffffffu, 0.06f));
+    p.head = juce::Colour(t.hdrBg);
+    p.line = juce::Colour(t.btnLine);
+    p.text = juce::Colour(maxthemes::textOn(t));
+    p.dim = p.text.interpolatedWith(bg, 0.42f);
+    p.accent = juce::Colour(t.accent);
+    p.track = juce::Colour(t.faderBg);
+    if (std::abs(p.track.getPerceivedBrightness() - p.card.getPerceivedBrightness()) < 0.05f) p.track = juce::Colour(t.line);
+    p.cap = juce::Colour(t.btnBg);
+    if (std::abs(p.cap.getPerceivedBrightness() - p.card.getPerceivedBrightness()) < 0.04f) p.cap = p.card.contrasting(0.12f);
+    p.capText = maxthemes::contrast(t.btnFg, p.cap.getARGB()) >= 4.f ? juce::Colour(t.btnFg) : p.cap.contrasting(1.f).interpolatedWith(p.cap, 0.1f);
+    p.onBg = juce::Colour(t.onBg);
+    p.onFg = juce::Colour(t.onFg);
+    p.radius = t.radius <= 0.f ? 0.f : juce::jmin(10.f, t.radius * 2.f);
+    p.bevel = t.bevel;
+    return p;
+}
+
+juce::Colour MaxPalette::readable(juce::Colour c, juce::Colour on, float min) const {
+    if (maxthemes::contrast(c.getARGB(), on.getARGB()) >= min) return c;
+    return maxthemes::contrast(text.getARGB(), on.getARGB()) >= min ? text : on.contrasting(1.f);
+}
+
+juce::Colour MaxPalette::groupColour(uint32_t engineAccent, int groupIndex) const {
+    if (ownGroupColours || theme == nullptr) return juce::Colour(engineAccent);
+    return juce::Colour(theme->pads[groupIndex % 4]);
+}
+
+juce::Font MaxPalette::font(float size, bool bold) const {
+    if (theme == nullptr) return juce::Font(juce::FontOptions(size, bold ? juce::Font::bold : juce::Font::plain));
+    return maxthemes::themeFont(*theme, size, bold);
+}
 
 // ---- look ------------------------------------------------------------------------------------------------------
 
-MaxLook::MaxLook() {
-    setColour(juce::ResizableWindow::backgroundColourId, kBg);
-    setColour(juce::ComboBox::backgroundColourId, kPanel.brighter(0.08f));
-    setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff343946));
-    setColour(juce::ComboBox::textColourId, kText);
-    setColour(juce::ComboBox::arrowColourId, kDim);
-    setColour(juce::PopupMenu::backgroundColourId, kPanel);
-    setColour(juce::PopupMenu::textColourId, kText);
-    setColour(juce::PopupMenu::headerTextColourId, juce::Colour(0xff4ad9d9));
-    setColour(juce::PopupMenu::highlightedBackgroundColourId, juce::Colour(0xff2c6e6e));
-    setColour(juce::TextButton::buttonColourId, kPanel.brighter(0.1f));
-    setColour(juce::TextButton::textColourOffId, kText);
-    setColour(juce::Label::textColourId, kText);
-    setColour(juce::Slider::textBoxTextColourId, kText);
+MaxLook::MaxLook() { apply(MaxPalette::from(kDefaultTheme)); }
+
+void MaxLook::apply(const MaxPalette& p) {
+    pal_ = p;
+    setColour(juce::ResizableWindow::backgroundColourId, p.bg);
+    setColour(juce::ComboBox::backgroundColourId, p.cap);
+    setColour(juce::ComboBox::outlineColourId, p.line);
+    setColour(juce::ComboBox::textColourId, p.capText);
+    setColour(juce::ComboBox::arrowColourId, p.capText.interpolatedWith(p.cap, 0.35f));
+    setColour(juce::PopupMenu::backgroundColourId, p.card);
+    setColour(juce::PopupMenu::textColourId, p.text);
+    setColour(juce::PopupMenu::headerTextColourId, p.accent);
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, p.onBg);
+    setColour(juce::PopupMenu::highlightedTextColourId, p.onFg);
+    setColour(juce::TextButton::buttonColourId, p.cap);
+    setColour(juce::TextButton::buttonOnColourId, p.onBg);
+    setColour(juce::TextButton::textColourOffId, p.capText);
+    setColour(juce::TextButton::textColourOnId, p.onFg);
+    setColour(juce::Label::textColourId, p.text);
+    setColour(juce::Slider::textBoxTextColourId, p.text);
     setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour(juce::Label::outlineColourId, juce::Colours::transparentBlack);
     setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
-    setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour(0xff4ad9d9));
-    setColour(juce::TextEditor::backgroundColourId, kPanel);
-    setColour(juce::ToggleButton::textColourId, kText);
-    setColour(juce::ScrollBar::thumbColourId, juce::Colour(0xff3a4050));
+    setColour(juce::TextEditor::focusedOutlineColourId, p.accent);
+    setColour(juce::TextEditor::backgroundColourId, p.card);
+    setColour(juce::TextEditor::textColourId, p.text);
+    setColour(juce::ToggleButton::textColourId, p.text);
+    setColour(juce::ToggleButton::tickDisabledColourId, p.dim);
+    setColour(juce::ScrollBar::thumbColourId, p.line.brighter(0.2f));
+    setColour(juce::TooltipWindow::backgroundColourId, p.card);
+    setColour(juce::TooltipWindow::textColourId, p.text);
+    setColour(juce::TooltipWindow::outlineColourId, p.line);
+}
+
+void MaxLook::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour& c, bool over, bool down) {
+    auto r = b.getLocalBounds().toFloat().reduced(0.5f);
+    const float rad = juce::jmin(pal_.radius * 0.5f, 6.f);
+    auto col = b.getToggleState() ? b.findColour(juce::TextButton::buttonOnColourId) : c;
+    if (down) col = col.brighter(0.2f);
+    else if (over) col = col.brighter(0.08f);
+    g.setColour(col);
+    g.fillRoundedRectangle(r, rad);
+    if (pal_.bevel) {  // raised edge: light top-left, dark bottom-right (the tracker's inset bevel)
+        g.setColour(juce::Colours::white.withAlpha(down ? 0.05f : 0.22f));
+        g.fillRect(r.getX(), r.getY(), r.getWidth(), 1.f);
+        g.fillRect(r.getX(), r.getY(), 1.f, r.getHeight());
+        g.setColour(juce::Colours::black.withAlpha(down ? 0.1f : 0.45f));
+        g.fillRect(r.getX(), r.getBottom() - 1.f, r.getWidth(), 1.f);
+        g.fillRect(r.getRight() - 1.f, r.getY(), 1.f, r.getHeight());
+    } else {
+        g.setColour(pal_.line);
+        g.drawRoundedRectangle(r, rad, 1.f);
+    }
 }
 
 void MaxLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
@@ -54,28 +130,29 @@ void MaxLook::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, fl
     const float ang = a0 + pos * (a1 - a0);
     juce::Path track, val;
     track.addCentredArc(c.x, c.y, radius - 2, radius - 2, 0, a0, a1, true);
-    g.setColour(juce::Colour(0xff2a2f3a));
+    g.setColour(pal_.track);
     g.strokePath(track, juce::PathStrokeType(3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     val.addCentredArc(c.x, c.y, radius - 2, radius - 2, 0, a0, ang, true);
     g.setColour(accent);
     g.strokePath(val, juce::PathStrokeType(3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour(kPanel.brighter(0.15f));
+    g.setColour(pal_.cap);
     g.fillEllipse(r.withSizeKeepingCentre(radius * 1.25f, radius * 1.25f));
     juce::Path tick;
     tick.addRoundedRectangle(-1.25f, -radius * 0.62f, 2.5f, radius * 0.38f, 1.f);
-    g.setColour(kText);
+    g.setColour(pal_.text);
     g.fillPath(tick, juce::AffineTransform::rotation(ang).translated(c));
 }
 
 // ---- controls --------------------------------------------------------------------------------------------------
 
-ParamControl::ParamControl(MaxPluginBase& p, int index, juce::Colour accent) {
+ParamControl::ParamControl(MaxPluginBase& p, int index, juce::Colour accent, const MaxPalette& pal) {
+    accent = pal.readable(accent, pal.card, 2.f);
     const auto& sp = p.spec().params[size_t(index)];
     auto* param = p.param(index);
     label_.setText(utf8(sp.label).toUpperCase(), juce::dontSendNotification);
     label_.setJustificationType(juce::Justification::centred);
-    label_.setFont(juce::FontOptions(11.f, juce::Font::bold));
-    label_.setColour(juce::Label::textColourId, kDim.brighter(0.4f));
+    label_.setFont(pal.font(11.f, true));
+    label_.setColour(juce::Label::textColourId, pal.text.interpolatedWith(pal.bg, 0.25f));
     label_.setMinimumHorizontalScale(0.6f);
     addAndMakeVisible(label_);
     if (!sp.hint.empty()) label_.setTooltip(utf8(sp.hint));
@@ -97,7 +174,7 @@ ParamControl::ParamControl(MaxPluginBase& p, int index, juce::Colour accent) {
         knob_->setColour(juce::Slider::rotarySliderFillColourId, accent);
         knob_->setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         knob_->setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
-        knob_->setColour(juce::Slider::textBoxTextColourId, kText);
+        knob_->setColour(juce::Slider::textBoxTextColourId, pal.text);
         knob_->setTextBoxStyle(juce::Slider::TextBoxBelow, false, kW - 6, 16);
         knob_->setPopupDisplayEnabled(false, false, nullptr);
         addAndMakeVisible(*knob_);
@@ -117,10 +194,11 @@ void ParamControl::resized() {
     if (sw_) sw_->setBounds(r.withSizeKeepingCentre(26, 26));
 }
 
-GroupCard::GroupCard(MaxPluginBase& p, const syn::Group& g) : title_(utf8(g.label).toUpperCase()), accent_(accentOf(g.accent)) {
+GroupCard::GroupCard(MaxPluginBase& p, const syn::Group& g, juce::Colour accent, const MaxPalette& pal)
+    : title_(utf8(g.label).toUpperCase()), accent_(accent), pal_(pal) {
     for (int i : g.params)
         if (i >= 0 && i < int(p.spec().params.size())) {
-            controls_.push_back(std::make_unique<ParamControl>(p, i, accent_));
+            controls_.push_back(std::make_unique<ParamControl>(p, i, accent_, pal));
             addAndMakeVisible(*controls_.back());
         }
 }
@@ -133,11 +211,16 @@ int GroupCard::heightFor(int width) const {
 
 void GroupCard::paint(juce::Graphics& g) {
     auto r = getLocalBounds().toFloat().reduced(2);
-    g.setColour(kPanel);
-    g.fillRoundedRectangle(r, 8);
+    g.setColour(pal_.card);
+    g.fillRoundedRectangle(r, pal_.radius);
+    if (pal_.radius <= 0.f) {  // square-cornered themes (pixel / LCD looks) get an outline instead of soft corners
+        g.setColour(pal_.line);
+        g.drawRect(r, 1.f);
+    }
     g.setColour(accent_);
-    g.fillRoundedRectangle(r.removeFromTop(4).reduced(8, 0), 2);
-    g.setFont(juce::FontOptions(13.f, juce::Font::bold));
+    g.fillRoundedRectangle(r.removeFromTop(4).reduced(pal_.radius > 0.f ? 8.f : 0.f, 0), juce::jmin(2.f, pal_.radius));
+    g.setFont(pal_.font(13.f, true));
+    g.setColour(pal_.readable(accent_, pal_.card));
     g.drawText(title_, getLocalBounds().reduced(12, 6).removeFromTop(20), juce::Justification::centredLeft);
 }
 
@@ -148,10 +231,11 @@ void GroupCard::resized() {
                                         ParamControl::kH);
 }
 
-GroupsView::GroupsView(MaxPluginBase& p) {
+GroupsView::GroupsView(MaxPluginBase& p, const MaxPalette& pal) {
+    int n = 0;
     for (const auto& g : p.spec().groups)
         if (!g.params.empty()) {
-            cards_.push_back(std::make_unique<GroupCard>(p, g));
+            cards_.push_back(std::make_unique<GroupCard>(p, g, pal.groupColour(g.accent, n++), pal));
             addAndMakeVisible(*cards_.back());
         }
 }
@@ -174,8 +258,11 @@ void GroupsView::layout(int width) {
 
 // ---- editor ----------------------------------------------------------------------------------------------------
 
-MaxEngineEditor::MaxEngineEditor(MaxPluginBase& p) : AudioProcessorEditor(p), proc_(p), groups_(p) {
+MaxEngineEditor::MaxEngineEditor(MaxPluginBase& p) : AudioProcessorEditor(p), proc_(p) {
     setLookAndFeel(&look_);
+    addAndMakeVisible(themeBtn_);
+    themeBtn_.setTooltip("Theme: shared by every MAX plugin, MAX Tracker and MaxSample on this computer");
+    themeBtn_.onClick = [this] { showThemeMenu(); };
     addAndMakeVisible(presets_);
     presets_.setTextWhenNothingSelected("Presets");
     presets_.onChange = [this] {
@@ -188,7 +275,6 @@ MaxEngineEditor::MaxEngineEditor(MaxPluginBase& p) : AudioProcessorEditor(p), pr
     if (proc_.isSpecDrive()) {
         addAndMakeVisible(load_);
         addAndMakeVisible(sampleName_);
-        sampleName_.setColour(juce::Label::textColourId, kDim);
         sampleName_.setText(proc_.specSampleName(), juce::dontSendNotification);
         load_.onClick = [this] {
             chooser_ = std::make_unique<juce::FileChooser>("Sample for SPEC-DRIVE", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
@@ -202,19 +288,19 @@ MaxEngineEditor::MaxEngineEditor(MaxPluginBase& p) : AudioProcessorEditor(p), pr
     }
     out_.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
     out_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-    out_.setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(0xffe8e8e8));
+
     outA_ = std::make_unique<juce::SliderParameterAttachment>(*proc_.outputGain(), out_);
     out_.setDoubleClickReturnValue(true, 0.0);
     out_.setTooltip("Output gain (dB)");
     addAndMakeVisible(out_);
     outLabel_.setText("OUT", juce::dontSendNotification);
     outLabel_.setFont(juce::FontOptions(11.f, juce::Font::bold));
-    outLabel_.setColour(juce::Label::textColourId, kDim);
     addAndMakeVisible(outLabel_);
 
-    view_.setViewedComponent(&groups_, false);
     view_.setScrollBarsShown(true, false);
     addAndMakeVisible(view_);
+    themeStamp_ = maxthemes::sharedThemeStamp();
+    setTheme(maxthemes::sharedThemeId(kDefaultTheme), false);
     refreshPresetBox();
     setResizable(true, true);
     setResizeLimits(560, 360, 2400, 1800);
@@ -247,7 +333,45 @@ void MaxEngineEditor::step(int d) {
     proc_.loadPreset((proc_.getCurrentProgram() + d + n) % n);
 }
 
+void MaxEngineEditor::setTheme(const juce::String& id, bool share) {
+    themeId_ = id;
+    if (share) {
+        maxthemes::setSharedThemeId(id);
+        themeStamp_ = maxthemes::sharedThemeStamp();
+    }
+    look_.apply(MaxPalette::from(id));
+    const auto& pal = look_.palette();
+    out_.setColour(juce::Slider::rotarySliderFillColourId, pal.text);
+    outLabel_.setColour(juce::Label::textColourId, pal.dim);
+    outLabel_.setFont(pal.font(11.f, true));
+    sampleName_.setColour(juce::Label::textColourId, pal.dim);
+    const int scroll = view_.getViewPositionY();
+    view_.setViewedComponent(nullptr, false);
+    groups_ = std::make_unique<GroupsView>(proc_, pal);
+    view_.setViewedComponent(groups_.get(), false);
+    resized();
+    view_.setViewPosition(0, scroll);
+    sendLookAndFeelChange();
+    repaint();
+}
+
+void MaxEngineEditor::showThemeMenu() {
+    auto m = maxthemes::themeMenu(themeId_, 1);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&themeBtn_), [safe = juce::Component::SafePointer<MaxEngineEditor>(this)](int r) {
+        if (safe != nullptr && r > 0 && r <= maxthemes::kNumThemes) safe->setTheme(maxthemes::kThemes[r - 1].id, true);
+    });
+}
+
 void MaxEngineEditor::timerCallback() {
+    if (++themeTick_ >= 10) {  // once a second: follow a theme picked in another MAX window
+        themeTick_ = 0;
+        const auto stamp = maxthemes::sharedThemeStamp();
+        if (stamp != themeStamp_) {
+            themeStamp_ = stamp;
+            const auto id = maxthemes::sharedThemeId(kDefaultTheme);
+            if (id != themeId_) setTheme(id, false);
+        }
+    }
     if (proc_.getCurrentProgram() != seenProgram_ || proc_.programChanged.load() != 0) {
         proc_.programChanged.store(0);
         seenProgram_ = proc_.getCurrentProgram();
@@ -257,22 +381,34 @@ void MaxEngineEditor::timerCallback() {
 }
 
 void MaxEngineEditor::paint(juce::Graphics& g) {
-    g.fillAll(kBg);
+    const auto& pal = look_.palette();
+    g.fillAll(pal.bg);
     auto head = getLocalBounds().removeFromTop(52);
-    g.setColour(kPanel.darker(0.2f));
+    g.setColour(pal.head);
     g.fillRect(head);
-    g.setColour(juce::Colour(0xff4ad9d9));
-    g.setFont(juce::FontOptions(20.f, juce::Font::bold));
+    g.setColour(pal.line);
+    g.fillRect(head.removeFromBottom(1));
+    g.setColour(pal.accent);
+    g.setFont(pal.font(20.f, true));
     g.drawText("MAX", head.reduced(14, 0).removeFromLeft(54), juce::Justification::centredLeft);
-    g.setColour(kText);
+    g.setColour(juce::Colour(maxthemes::contrast(pal.theme->hdrFg, pal.theme->hdrBg) >= 3.f ? pal.theme->hdrFg : pal.text.getARGB()));
     g.drawText(engineTitle(proc_.spec().label), head.reduced(14, 0).withTrimmedLeft(54).removeFromLeft(240), juce::Justification::centredLeft);
+}
+
+void MaxEngineEditor::paintOverChildren(juce::Graphics& g) {
+    const auto* t = look_.palette().theme;
+    if (t == nullptr || t->scan <= 0.f) return;  // CRT / LCD themes: faint scanlines like the tracker's
+    g.setColour(juce::Colours::black.withAlpha(juce::jmin(0.35f, t->scan)));
+    for (int y = 0; y < getHeight(); y += 3) g.fillRect(0, y, getWidth(), 1);
 }
 
 void MaxEngineEditor::resized() {
     auto r = getLocalBounds();
     auto head = r.removeFromTop(52).reduced(10, 10);
-    head.removeFromLeft(54 + juce::jmin(240, juce::GlyphArrangement::getStringWidthInt(juce::Font(juce::FontOptions(20.f, juce::Font::bold)),
+    head.removeFromLeft(54 + juce::jmin(240, juce::GlyphArrangement::getStringWidthInt(look_.palette().font(20.f, true),
                                                                                        engineTitle(proc_.spec().label)) + 24));
+    themeBtn_.setBounds(head.removeFromRight(70));
+    head.removeFromRight(8);
     auto outArea = head.removeFromRight(70);
     outLabel_.setBounds(outArea.removeFromLeft(30));
     out_.setBounds(outArea.withSizeKeepingCentre(34, 34));
@@ -287,5 +423,5 @@ void MaxEngineEditor::resized() {
     head.removeFromRight(8);
     presets_.setBounds(head);
     view_.setBounds(r);
-    groups_.layout(r.getWidth() - view_.getScrollBarThickness());
+    if (groups_) groups_->layout(r.getWidth() - view_.getScrollBarThickness());
 }

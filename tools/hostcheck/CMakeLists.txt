@@ -22,7 +22,7 @@ set(MAX_CORE_LIB "" CACHE FILEPATH "libmax_core.a from the main build")
 foreach(kind IN LISTS MAX_SHOT_KINDS)
   juce_add_console_app(max_shot_${kind} PRODUCT_NAME "max_shot_${kind}")
   target_sources(max_shot_${kind} PRIVATE ../editor_shot.cpp ../../plugin/PluginProcessor.cpp ../../plugin/PluginEditor.cpp ../../plugin/Presets.cpp)
-  target_include_directories(max_shot_${kind} PRIVATE ../../plugin ../../presets ../../core/include ../../third_party)
+  target_include_directories(max_shot_${kind} PRIVATE ../../plugin ../../presets ../../themes ../../core/include ../../third_party)
   target_compile_definitions(max_shot_${kind} PRIVATE MAX_ENGINE_KIND="${kind}" MAX_PRESETS_INC="${kind}.inc" JucePlugin_Name="MAX ${kind}"
     JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
   target_link_libraries(max_shot_${kind} PRIVATE ${MAX_CORE_LIB} juce::juce_audio_utils juce::juce_audio_formats juce::juce_audio_processors
