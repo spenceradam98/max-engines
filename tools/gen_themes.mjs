@@ -13,7 +13,10 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 if (!process.argv[2]) { console.error('usage: node tools/gen_themes.mjs <max-tracker>/src/lib/theme.js'); process.exit(1); }
 // theme.js keeps its CSS-variable resolver private; expose it so the colours match the tracker exactly.
-const code = readFileSync(process.argv[2], 'utf8') + '\nexport { uiVars as __uiVars };\n';
+// Its import of sharedThemes.js (this script's own output) is left out: only the tracker's own themes are read.
+const code = readFileSync(process.argv[2], 'utf8')
+  .replace(/^import \{[^}]*\} from '\.\/sharedThemes\.js';$/m, 'const SHARED_THEMES = [], SHARED_THEME_PAGE_NAMES = {};')
+  + '\nexport { uiVars as __uiVars };\n';
 const { THEMES, mix, __uiVars, themePage } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 const hex = (h) => { const s = String(h).trim().replace('#', '').toLowerCase(); return '#' + (s.length === 3 ? s.split('').map((c) => c + c).join('') : s); };
@@ -67,14 +70,15 @@ function hubOf(t) {
   };
 }
 
-// A ReaPack hub theme as a MAX theme: the case is the window, the LCD is the wells / status bar, the keys are buttons.
+// A ReaPack hub theme as a MAX theme: the case is the window, the LCD is the screens (MaxSample draws its screens in
+// `panel` with `accent` text, the tracker its status bar), the keys are the buttons, the hub's accent is accent2.
 function fromHub(h, page) {
   const H = (c) => toHex(c);
   const slug = h.name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const bg = H(h.body);
-  const t = resolve({ id: 'hub-' + slug, name: h.name, bg, accent: H(h.accent), accent2: H(h.lcd_text), page, ui: {} }, { source: 'reapack' });
+  const t = resolve({ id: 'hub-' + slug, name: h.name, bg, accent: H(h.lcd_text), accent2: H(h.accent), page, ui: {} }, { source: 'reapack' });
   Object.assign(t, {
-    panel: H(h.body_lo), line: H(mixc(h.body, h.ink, 0.22)), deep: H(h.lcd),
+    panel: H(h.lcd), line: H(mixc(h.body, h.ink, 0.22)), deep: H(h.lcd),
     btnBg: H(h.key), btnFg: H(h.key_text), btnLine: H(h.key_lo), onBg: H(h.lcd_sel), onFg: H(h.lcd_sel_text),
     hdrBg: H(shade(h.body, -0.15)), hdrFg: H(h.ink), statusBg: H(h.lcd), statusFg: H(h.lcd_text),
     faderBg: H(h.bezel), grip: H(h.accent),
@@ -83,6 +87,32 @@ function fromHub(h, page) {
     hub: h,
   });
   return t;
+}
+
+// MAX Tracker (web) draws light text on its background everywhere, so a theme with a light case uses its screen or
+// bezel as the background there, and an accent that reads on it; the case colours stay on the buttons and headers.
+function webOf(t) {
+  if (t.source === 'tracker' || t.source === 'tracker-mini') return null;
+  const h = t.hub;
+  const bg = [t.bg, toHex(h.lcd), toHex(h.bezel)].find((c) => lum(c) < 0.2) || '#101114';
+  const pick = (list) => list.find((c) => contrast(c, bg) >= 3) || toHex(shade(rgb(list[0]), 0.55));
+  const accent = pick([t.accent, t.accent2, t.onBg, ...t.pads]);
+  const accent2 = pick([t.accent2, t.accent, ...t.pads].filter((c) => c !== accent).concat([accent]));
+  const bevel = 'inset 1px 1px 0 rgba(255,255,255,0.22), inset -1px -1px 0 rgba(0,0,0,0.45)';
+  // header / status bars carry some of the app's fixed light text too: keep them dark, tinted with the case colour
+  const dark = (c) => (lum(c) < 0.2 ? c : toHex(mixc(rgb(bg), rgb(c), lum(bg) < 0.05 ? 0.25 : 0.15)));
+  const fgOn = (fg, b) => (contrast(fg, b) >= 4.5 ? fg : accent);
+  const hdrBg = dark(t.hdrBg), statusBg = dark(t.statusBg);
+  return {
+    id: t.id, name: t.name, bg, accent, accent2, page: t.page, source: t.source,
+    ui: {
+      ...(t.font ? { font: t.font } : {}), radius: t.radius + 'px', btnBg: t.btnBg, btnFg: t.btnFg, btnLine: t.btnLine,
+      ...(t.bevel ? { bevel } : {}), onBg: t.onBg, onFg: t.onFg, hdrBg, hdrFg: fgOn(t.hdrFg, hdrBg), statusBg, statusFg: fgOn(t.statusFg, statusBg),
+      keyBg: t.keyBg, keyIn: t.keyIn, keyFg: t.keyFg, faderBg: t.faderBg, grip: t.grip, pads: t.pads, led: t.leds,
+      ...(t.scan ? { scan: t.scan } : {}),
+      subFg: toHex(mixc(rgb(textOn({ ...t, bg })), rgb(bg), 0.35)), subOnBg: toHex(h.lcd), subOnFg: toHex(h.lcd_text),
+    },
+  };
 }
 
 const out = [];
@@ -158,5 +188,14 @@ writeFileSync(join(root, 'themes/reapack/MAX_themes.lua'), `-- GENERATED from ma
 return {
 ${out.filter((t) => t.source !== 'reapack').map((t) => '  { max_id = ' + JSON.stringify(t.id) + ', ' + HUB_KEYS.filter((k) => t.hub[k] !== undefined).map((k) => `${k} = ${lua(t.hub[k])}`).join(', ') + ' },').join('\n')}
 }
+`);
+// ---- MAX Tracker (web): the themes it doesn't have yet, in its own theme.js shape ----
+mkdirSync(join(root, 'themes/web'), { recursive: true });
+const web = out.map(webOf).filter(Boolean);
+writeFileSync(join(root, 'themes/web/sharedThemes.js'), `// GENERATED from max-engines themes/max-themes.json by tools/gen_themes.mjs: do not edit by hand.
+// The MAX themes that aren't in this app's own list: MaxSample and the MAX plugins (page 6) and the Control Hub /
+// Sample Browser ReaPack themes (pages 7-10). src/lib/theme.js appends them to THEMES.
+export const SHARED_THEME_PAGE_NAMES = ${JSON.stringify(PAGE_NAMES)};
+export const SHARED_THEMES = ${JSON.stringify(web, null, 1)};
 `);
 console.log(`${out.length} themes on pages ${lib.pages.join(', ')}`);
